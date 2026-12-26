@@ -15,7 +15,54 @@
 import type { Equipment } from "./types";
 
 export async function getItems(): Promise<Equipment[]> {
+  console.log("[API] GET /api/items");
   const res = await fetch("/api/items");
+  console.log(`[API] GET /api/items -> ${res.status}`);
   if (!res.ok) throw new Error(`โหลดไม่สำเร็จ (${res.status})`);
-  return res.json();
+  const items: Equipment[] = await res.json();
+  console.log("[API] รายการอุปกรณ์:", items);
+  return items;
+}
+
+async function sendRequest(path: string, method: "POST" | "DELETE", body?: object): Promise<void> {
+  console.log(`[API] ${method} ${path}`);
+  const res = await fetch(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
+  console.log(`[API] ${method} ${path} -> ${res.status}`);
+
+  if (!res.ok) {
+    const responseBody: unknown = await res.json();
+    if (
+      typeof responseBody === "object" &&
+      responseBody !== null &&
+      "message" in responseBody &&
+      typeof responseBody.message === "string"
+    ) {
+      throw new Error(responseBody.message);
+    }
+    throw new Error(`คำขอไม่สำเร็จ (${res.status})`);
+  }
+}
+
+export function addRequest(name: string): Promise<void> {
+  return sendRequest("/api/items", "POST", { name });
+}
+
+export function borrowRequest(id: number, userId: string): Promise<void> {
+  return sendRequest(`/api/items/${id}/borrow`, "POST", { userId });
+}
+
+export function returnRequest(id: number): Promise<void> {
+  return sendRequest(`/api/items/${id}/return`, "POST");
+}
+
+export function removeRequest(id: number): Promise<void> {
+  return sendRequest(`/api/items/${id}`, "DELETE");
 }
